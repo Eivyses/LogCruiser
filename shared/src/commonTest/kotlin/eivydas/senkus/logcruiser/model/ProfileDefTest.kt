@@ -19,6 +19,15 @@ class ProfileDefTest {
             caseSensitive = true,
             targetColumn = "level",
         )
+    val transform =
+        TransformDef(
+            id = "transform-1",
+            type = TransformType.Substring,
+            from = "org",
+            to = "changed",
+            enabled = false,
+            caseSensitive = true,
+        )
     val profile =
         ProfileDef(
             id = "profile-1",
@@ -26,9 +35,11 @@ class ProfileDefTest {
             filters = listOf(filter),
             includeMatchMode = IncludeMatchMode.All,
             createdAt = 1234L,
+            transforms = listOf(transform),
         )
 
     assertEquals(filter, Json.decodeFromString<FilterDef>(Json.encodeToString(filter)))
+    assertEquals(transform, Json.decodeFromString<TransformDef>(Json.encodeToString(transform)))
     assertEquals(profile, Json.decodeFromString<ProfileDef>(Json.encodeToString(profile)))
   }
 
@@ -46,5 +57,6 @@ class ProfileDefTest {
     assertEquals(null, filter.targetColumn)
     assertEquals(IncludeMatchMode.Any, profile.includeMatchMode)
     assertEquals(0L, profile.createdAt)
+    assertEquals(emptyList(), profile.transforms)
   }
 }

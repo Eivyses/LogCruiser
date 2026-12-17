@@ -9,6 +9,8 @@ import eivydas.senkus.logcruiser.model.FilterDef
 import eivydas.senkus.logcruiser.model.FilterKind
 import eivydas.senkus.logcruiser.model.FilterType
 import eivydas.senkus.logcruiser.model.IncludeMatchMode
+import eivydas.senkus.logcruiser.model.TransformDef
+import eivydas.senkus.logcruiser.model.TransformType
 import java.io.File
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
@@ -40,6 +42,7 @@ sealed class ViewerState {
       val filteredIndex: FilteredLogFileIndex,
       val reader: OffsetLineReader,
       val isFiltering: Boolean,
+      val transforms: List<TransformDef>,
   ) : ViewerState()
 }
 
@@ -51,6 +54,7 @@ class LogSessionHolder(coroutineContext: CoroutineContext = Dispatchers.Default)
   private val _filters = MutableStateFlow(emptyList<FilterDef>())
   private val _includeMatchMode = MutableStateFlow(IncludeMatchMode.Any)
   private val _quickFilter = MutableStateFlow<FilterDef?>(null)
+  private val _transforms = MutableStateFlow(emptyList<TransformDef>())
 
   private var sessionJob: Job? = null
   private var session: Session? = null
@@ -59,6 +63,7 @@ class LogSessionHolder(coroutineContext: CoroutineContext = Dispatchers.Default)
   val filters: StateFlow<List<FilterDef>> = _filters.asStateFlow()
   val includeMatchMode: StateFlow<IncludeMatchMode> = _includeMatchMode.asStateFlow()
   val quickFilter: StateFlow<FilterDef?> = _quickFilter.asStateFlow()
+  val transforms: StateFlow<List<TransformDef>> = _transforms.asStateFlow()
 
   fun openFile(file: File) {
     // Remove the old reader from the UI before cancellation can close it.
@@ -107,6 +112,35 @@ class LogSessionHolder(coroutineContext: CoroutineContext = Dispatchers.Default)
   fun setFilters(filters: List<FilterDef>, includeMatchMode: IncludeMatchMode) {
     _filters.value = filters
     _includeMatchMode.value = includeMatchMode
+  }
+
+  fun addTransform(from: String, to: String) {
+    val trimmedFrom = from.trim()
+    _transforms.update { transforms ->
+      transforms +
+          TransformDef(
+              id = UUID.randomUUID().toString(),
+              type = TransformType.Substring,
+              from = trimmedFrom,
+              to = to,
+          )
+    }
+  }
+
+  fun toggleTransform(id: String) {
+    _transforms.update { transforms ->
+      transforms.map { transform ->
+        if (transform.id == id) transform.copy(enabled = !transform.enabled) else transform
+      }
+    }
+  }
+
+  fun deleteTransform(id: String) {
+    _transforms.update { transforms -> transforms.filterNot { it.id == id } }
+  }
+
+  fun setTransforms(transforms: List<TransformDef>) {
+    _transforms.value = transforms
   }
 
   fun setQuickFilter(filter: FilterDef?) {
@@ -164,11 +198,16 @@ class LogSessionHolder(coroutineContext: CoroutineContext = Dispatchers.Default)
               filteredIndex = FilteredLogFileIndex.all(index),
               reader = currentSession.reader,
               isFiltering = false,
+              transforms = _transforms.value,
           )
 
-      combine(_filters, _includeMatchMode, _quickFilter) { filters, includeMatchMode, quickFilter,
+      combine(_filters, _includeMatchMode, _quickFilter, _transforms) {
+              filters,
+              includeMatchMode,
+              quickFilter,
+              transforms,
             ->
-            FilterRequest(filters, includeMatchMode, quickFilter)
+            FilterRequest(filters, includeMatchMode, quickFilter, transforms)
           }
           .collectLatest { request ->
             if (request.filters.none { it.enabled } && request.quickFilter == null) {
@@ -177,6 +216,7 @@ class LogSessionHolder(coroutineContext: CoroutineContext = Dispatchers.Default)
                       filteredIndex = FilteredLogFileIndex.all(currentSession.index),
                       reader = currentSession.reader,
                       isFiltering = false,
+                      transforms = request.transforms,
                   )
               return@collectLatest
             }
@@ -196,6 +236,7 @@ class LogSessionHolder(coroutineContext: CoroutineContext = Dispatchers.Default)
                     filters = request.filters,
                     includeMatchMode = request.includeMatchMode,
                     quickFilter = request.quickFilter,
+                    transforms = request.transforms,
                 )
             if (session === currentSession) {
               _state.value =
@@ -203,6 +244,7 @@ class LogSessionHolder(coroutineContext: CoroutineContext = Dispatchers.Default)
                       filteredIndex = filteredIndex,
                       reader = currentSession.reader,
                       isFiltering = false,
+                      transforms = request.transforms,
                   )
             }
           }
@@ -220,5 +262,6 @@ class LogSessionHolder(coroutineContext: CoroutineContext = Dispatchers.Default)
       val filters: List<FilterDef>,
       val includeMatchMode: IncludeMatchMode,
       val quickFilter: FilterDef?,
+      val transforms: List<TransformDef>,
   )
 }

@@ -8,6 +8,7 @@ import eivydas.senkus.logcruiser.find.LogFinder
 import eivydas.senkus.logcruiser.find.LogMatch
 import eivydas.senkus.logcruiser.index.FilteredLogFileIndex
 import eivydas.senkus.logcruiser.index.OffsetLineReader
+import eivydas.senkus.logcruiser.model.TransformDef
 import eivydas.senkus.logcruiser.session.ViewerState
 import kotlinx.coroutines.*
 import kotlin.time.Duration.Companion.milliseconds
@@ -34,6 +35,7 @@ class FindBarController(private val scope: CoroutineScope) {
   private var scanJob: Job? = null
   private var scanGeneration = 0
   private var target: Pair<FilteredLogFileIndex, OffsetLineReader>? = null
+  private var transforms: List<TransformDef> = emptyList()
 
   fun open() {
     if (!isOpen) {
@@ -85,9 +87,11 @@ class FindBarController(private val scope: CoroutineScope) {
     if (
         oldTarget == null ||
             ready.filteredIndex !== oldTarget.first ||
-            ready.reader !== oldTarget.second
+            ready.reader !== oldTarget.second ||
+            ready.transforms != transforms
     ) {
       target = ready.filteredIndex to ready.reader
+      transforms = ready.transforms
       restartScan()
     }
   }
@@ -111,7 +115,7 @@ class FindBarController(private val scope: CoroutineScope) {
       try {
         delay(150.milliseconds)
         val (filteredIndex, reader) = target ?: return@launch
-        LogFinder.scan(filteredIndex, reader, query.trim()) { chunk ->
+        LogFinder.scan(filteredIndex, reader, query.trim(), transforms) { chunk ->
           withContext(Dispatchers.Main.immediate) {
             if (generation == scanGeneration) {
               matches = (matches ?: emptyList()) + chunk

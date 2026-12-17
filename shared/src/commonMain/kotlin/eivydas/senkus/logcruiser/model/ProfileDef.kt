@@ -9,6 +9,7 @@ data class ProfileDef(
     val filters: List<FilterDef>,
     val includeMatchMode: IncludeMatchMode = IncludeMatchMode.Any,
     val createdAt: Long = 0L,
+    val transforms: List<TransformDef> = emptyList(),
 ) {
   init {
     require(name.isNotBlank()) { "Profile name must not be blank" }

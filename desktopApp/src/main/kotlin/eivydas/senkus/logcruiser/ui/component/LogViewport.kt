@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import eivydas.senkus.logcruiser.find.LogMatch
 import eivydas.senkus.logcruiser.index.FilteredLogFileIndex
 import eivydas.senkus.logcruiser.index.OffsetLineReader
+import eivydas.senkus.logcruiser.model.TransformDef
+import eivydas.senkus.logcruiser.transform.TransformEngine
 import eivydas.senkus.logcruiser.ui.LogCruiserPreview
 import eivydas.senkus.logcruiser.ui.find.FindBarController
 
@@ -38,6 +40,7 @@ fun LogViewport(
     reader: OffsetLineReader,
     modifier: Modifier = Modifier,
     findController: FindBarController? = null,
+    transforms: List<TransformDef> = emptyList(),
 ) {
   val horizontalScrollState = rememberScrollState()
   val listState = rememberLazyListState()
@@ -74,9 +77,14 @@ fun LogViewport(
                   controller.matches?.getOrNull(controller.currentIndex)
                 }
                 val lineMatch = currentMatch?.takeIf { it.sourceLineIndex == sourceLineIndex }
+                val lineText =
+                    TransformEngine.apply(
+                        reader.readLine(filteredIndex.sourceIndex, sourceLineIndex),
+                        transforms,
+                    )
                 LogLine(
                     lineNumber = sourceLineIndex + 1,
-                    lineText = reader.readLine(filteredIndex.sourceIndex, sourceLineIndex),
+                    lineText = lineText,
                     horizontalScrollState = horizontalScrollState,
                     minimumTextWidth = (viewportWidth - LINE_NUMBER_WIDTH).coerceAtLeast(0.dp),
                     highlightQuery = activeQuery,

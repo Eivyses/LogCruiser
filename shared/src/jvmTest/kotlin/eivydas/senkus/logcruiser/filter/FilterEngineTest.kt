@@ -7,6 +7,8 @@ import eivydas.senkus.logcruiser.model.FilterDef
 import eivydas.senkus.logcruiser.model.FilterKind
 import eivydas.senkus.logcruiser.model.FilterType
 import eivydas.senkus.logcruiser.model.IncludeMatchMode
+import eivydas.senkus.logcruiser.model.TransformDef
+import eivydas.senkus.logcruiser.model.TransformType
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.Test
@@ -138,6 +140,30 @@ class FilterEngineTest {
     assertProjection(projection, intArrayOf(1))
   }
 
+  @Test
+  fun `transforms run before case sensitive filters`() = runBlocking {
+    val projection =
+        filter(
+            content = "ERROR failed\nINFO ok\n",
+            filters = listOf(filter(FilterKind.Include, "error").copy(caseSensitive = true)),
+            transforms = listOf(transform("ERROR", "error")),
+        )
+
+    assertProjection(projection, intArrayOf(0))
+  }
+
+  @Test
+  fun `transforms can introduce excluded content`() = runBlocking {
+    val projection =
+        filter(
+            content = "INFO failed\nINFO ok\n",
+            filters = listOf(filter(FilterKind.Exclude, "secret")),
+            transforms = listOf(transform("failed", "secret")),
+        )
+
+    assertProjection(projection, intArrayOf(1))
+  }
+
   private fun filter(kind: FilterKind, value: String): FilterDef =
       FilterDef(
           id = "$kind-$value",
@@ -146,17 +172,26 @@ class FilterEngineTest {
           value = value,
       )
 
+  private fun transform(from: String, to: String): TransformDef =
+      TransformDef(
+          id = "$from-$to",
+          type = TransformType.Substring,
+          from = from,
+          to = to,
+      )
+
   private suspend fun filter(
       content: String,
       filters: List<FilterDef>,
       includeMatchMode: IncludeMatchMode = IncludeMatchMode.Any,
       quickFilter: FilterDef? = null,
+      transforms: List<TransformDef> = emptyList(),
   ): FilteredLogFileIndex {
     val file = createTempFile(content)
     val index = LogFileIndex(file)
     index.build()
     OffsetLineReader(file).use { reader ->
-      return FilterEngine.filter(index, reader, filters, includeMatchMode, quickFilter)
+      return FilterEngine.filter(index, reader, filters, includeMatchMode, quickFilter, transforms)
     }
   }
 

@@ -40,6 +40,7 @@ fun MainScreen(
   val filters by session.filters.collectAsState()
   val includeMatchMode by session.includeMatchMode.collectAsState()
   val quickFilter by session.quickFilter.collectAsState()
+  val transforms by session.transforms.collectAsState()
   val profiles by profileStore.profiles.collectAsState()
   val darkLightString = if (isDarkTheme) "light" else "dark"
 
@@ -71,6 +72,7 @@ fun MainScreen(
                     profiles = profiles,
                     currentFilters = filters,
                     currentIncludeMatchMode = includeMatchMode,
+                    currentTransforms = transforms,
                     onSave = { name ->
                       profileStore.save(
                           ProfileDef(
@@ -79,18 +81,20 @@ fun MainScreen(
                               filters = filters,
                               includeMatchMode = includeMatchMode,
                               createdAt = System.currentTimeMillis(),
+                              transforms = transforms,
                           )
                       )
                     },
                     onApply = { profile ->
                       session.setFilters(profile.filters, profile.includeMatchMode)
+                      session.setTransforms(profile.transforms)
                     },
                     onDelete = profileStore::delete,
                 )
               },
           )
       )
-  val filterSidebarItems =
+  val rightSidebarItems =
       listOf(
           SideBarItem(
               id = "filters",
@@ -107,7 +111,20 @@ fun MainScreen(
                     onIncludeMatchModeChange = session::setIncludeMatchMode,
                 )
               },
-          )
+          ),
+          SideBarItem(
+              id = "transforms",
+              title = "Transforms",
+              icon = { Text("T") },
+              content = {
+                TransformsPanel(
+                    transforms = transforms,
+                    onAddTransform = session::addTransform,
+                    onToggleTransform = session::toggleTransform,
+                    onDeleteTransform = session::deleteTransform,
+                )
+              },
+          ),
       )
 
   val colorScheme = if (isDarkTheme) darkColorScheme() else lightColorScheme()
@@ -148,7 +165,7 @@ fun MainScreen(
               }
               SideBar(
                   side = SideBarSide.Right,
-                  items = filterSidebarItems,
+                  items = rightSidebarItems,
               )
             }
           }
@@ -225,6 +242,7 @@ private fun MainWorkArea(
           reader = state.reader,
           modifier = Modifier.fillMaxSize(),
           findController = findController,
+          transforms = state.transforms,
       )
     }
   }

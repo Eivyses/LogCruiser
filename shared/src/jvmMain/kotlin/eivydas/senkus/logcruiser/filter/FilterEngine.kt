@@ -8,6 +8,8 @@ import eivydas.senkus.logcruiser.model.FilterDef
 import eivydas.senkus.logcruiser.model.FilterKind
 import eivydas.senkus.logcruiser.model.FilterType
 import eivydas.senkus.logcruiser.model.IncludeMatchMode
+import eivydas.senkus.logcruiser.model.TransformDef
+import eivydas.senkus.logcruiser.transform.TransformEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -19,6 +21,7 @@ object FilterEngine {
       filters: List<FilterDef>,
       includeMatchMode: IncludeMatchMode = IncludeMatchMode.Any,
       quickFilter: FilterDef? = null,
+      transforms: List<TransformDef> = emptyList(),
   ): FilteredLogFileIndex =
       withContext(Dispatchers.IO) {
         val activeFilters = filters.filter { it.enabled }
@@ -34,7 +37,7 @@ object FilterEngine {
 
         for (sourceLineIndex in 0 until index.lineCount) {
           ensureActive()
-          val line = reader.readLine(index, sourceLineIndex)
+          val line = TransformEngine.apply(reader.readLine(index, sourceLineIndex), transforms)
           val included = includeFilters.matches(line, includeMatchMode)
           val quickIncluded = activeQuickFilter == null || matches(activeQuickFilter, line)
           val excluded = excludeFilters.any { filter -> matches(filter, line) }

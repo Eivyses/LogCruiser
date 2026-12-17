@@ -2,6 +2,8 @@ package eivydas.senkus.logcruiser.find
 
 import eivydas.senkus.logcruiser.index.FilteredLogFileIndex
 import eivydas.senkus.logcruiser.index.OffsetLineReader
+import eivydas.senkus.logcruiser.model.TransformDef
+import eivydas.senkus.logcruiser.transform.TransformEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -18,6 +20,7 @@ object LogFinder {
       index: FilteredLogFileIndex,
       reader: OffsetLineReader,
       query: String,
+      transforms: List<TransformDef> = emptyList(),
       onChunk: suspend (List<LogMatch>) -> Unit,
   ) =
       withContext(Dispatchers.IO) {
@@ -27,7 +30,8 @@ object LogFinder {
         for (filteredLineIndex in 0 until index.lineCount) {
           coroutineContext.ensureActive()
           val sourceLineIndex = index.sourceLineIndexAt(filteredLineIndex)
-          val line = reader.readLine(index.sourceIndex, sourceLineIndex)
+          val line =
+              TransformEngine.apply(reader.readLine(index.sourceIndex, sourceLineIndex), transforms)
           var from = 0
           while (true) {
             val start = line.indexOf(query, from, ignoreCase = true)

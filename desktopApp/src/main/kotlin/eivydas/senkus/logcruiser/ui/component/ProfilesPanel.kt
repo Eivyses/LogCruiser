@@ -18,6 +18,7 @@ import eivydas.senkus.logcruiser.model.FilterKind
 import eivydas.senkus.logcruiser.model.FilterType
 import eivydas.senkus.logcruiser.model.IncludeMatchMode
 import eivydas.senkus.logcruiser.model.ProfileDef
+import eivydas.senkus.logcruiser.model.TransformDef
 import eivydas.senkus.logcruiser.ui.LogCruiserPreview
 
 @Composable
@@ -25,6 +26,7 @@ fun ProfilesPanel(
     profiles: List<ProfileDef>,
     currentFilters: List<FilterDef>,
     currentIncludeMatchMode: IncludeMatchMode,
+    currentTransforms: List<TransformDef>,
     onSave: (String) -> Unit,
     onApply: (ProfileDef) -> Unit,
     onDelete: (String) -> Unit,
@@ -53,7 +55,8 @@ fun ProfilesPanel(
             onSave(name.trim())
             name = ""
           },
-          enabled = name.isNotBlank() && currentFilters.isNotEmpty(),
+          enabled =
+              name.isNotBlank() && (currentFilters.isNotEmpty() || currentTransforms.isNotEmpty()),
       ) {
         Text("Save")
       }
@@ -71,7 +74,7 @@ fun ProfilesPanel(
           Column(modifier = Modifier.weight(1f)) {
             Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "${profile.filters.size} filters",
+                "${profile.filters.size} filters, ${profile.transforms.size} transforms",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -119,6 +122,7 @@ private fun PreviewProfilesPanel(isDark: Boolean) {
             ),
         currentFilters = listOf(filter),
         currentIncludeMatchMode = IncludeMatchMode.Any,
+        currentTransforms = emptyList(),
         onSave = {},
         onApply = {},
         onDelete = {},
